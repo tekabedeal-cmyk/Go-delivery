@@ -1,0 +1,16 @@
+{
+  "name": "go-foodie",
+  "private": true,
+  "version": "0.0.1",
+  "description": "Go Foodie café and restaurant delivery platform",
+  "packageManager": "pnpm@9.0.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "db:migrate": "pnpm --filter backend prisma:migrate",
+    "db:validate": "pnpm --filter backend prisma:validate"
+  }
+}

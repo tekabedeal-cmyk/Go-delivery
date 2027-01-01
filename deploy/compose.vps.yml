@@ -1,0 +1,50 @@
+name: gofoodie
+
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - gofoodie_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [gofoodie_internal]
+
+  api:
+    build:
+      context: ./source
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+      PORT: "3000"
+      NODE_ENV: production
+      LOCAL_MEDIA_DIR: /app/data/media
+    volumes:
+      - gofoodie_media:/app/data/media
+    depends_on:
+      postgres:
+        condition: service_healthy
+    expose: ["3000"]
+    networks:
+      gofoodie_internal: {}
+      gofoodie_edge:
+        aliases: [gofoodie-api]
+
+volumes:
+  gofoodie_postgres:
+  gofoodie_media:
+
+networks:
+  gofoodie_internal:
+    internal: true
+  gofoodie_edge:
+    external: true

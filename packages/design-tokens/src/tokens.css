@@ -1,0 +1,39 @@
+/* Go Foodie design tokens — web mirror of src/index.ts.
+   Keep both files in sync; RN apps import the TS module directly. */
+:root {
+  /* Brand */
+  --color-brand-teal: #7a3f1c;
+  --color-teal-secondary: #a9551d;
+  --color-body-ink: #2b160b;
+  --color-rush-amber: #ff9718;
+  --color-amber-deep: #cd6921;
+  --color-amber-light: #ffb34d;
+  --color-near-black: #101418;
+  --color-white: #ffffff;
+  --color-canvas: #fff9f5;
+  --color-surface: #ffffff;
+  --color-surface-muted: #fff0e5;
+  --color-line: #efd7c5;
+  --color-muted: #735847;
+  --color-success: #1d7a58;
+  --color-success-surface: #e0f3ea;
+  --color-danger: #b3261e;
+  --color-warning: #8a5b00;
+
+  /* Shape language */
+  --radius-sm: 10px;
+  --radius-md: 12px;
+  --radius-lg: 14px;
+  --radius-xl: 22px;
+  --radius-pill: 999px;
+
+  /* Accessibility */
+  --touch-min-target: 44px;
+
+  /* Typography (Latin + Ethiopic support required) */
+  --font-heading: "Rounded Geometric Sans", "Noto Sans Ethiopic", system-ui, sans-serif;
+  --font-body: system-ui, -apple-system, "Noto Sans Ethiopic", sans-serif;
+
+  /* Motifs */
+  --speed-line-angle: -12deg;
+}

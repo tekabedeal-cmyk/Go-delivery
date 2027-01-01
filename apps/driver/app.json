@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "Go Foodie Driver",
+    "slug": "go-foodie-driver",
+    "version": "0.0.1",
+    "orientation": "portrait",
+    "scheme": "gofoodiedriver",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#7A3F1C",
+    "ios": {
+      "bundleIdentifier": "et.gofoodie.driver",
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "et.gofoodie.driver"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-secure-store",
+      "expo-location",
+      "expo-image-picker",
+      "expo-document-picker"
+    ]
+  }
+}

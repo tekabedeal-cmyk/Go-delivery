@@ -1,0 +1,539 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// Root identity for all roles (§19.2). Phone is the natural key (§15.2).
+/// email/passwordHash are admin-only; OTP login uses phone + OtpCode.
+model User {
+  id              String           @id @default(uuid(7))
+  role            UserRole
+  phone           String           @unique
+  email           String?          @unique
+  passwordHash    String?
+  status          String           @default("ACTIVE")
+  createdAt       DateTime         @default(now()) @db.Timestamptz(6)
+  addresses       Address[]
+  auditActor      AuditEvent[]     @relation("AuditActor")
+  customerProfile CustomerProfile?
+  foodOrders      FoodOrder[]
+  deliveries      Delivery[]       @relation("DeliveryCustomer")
+  events          DeliveryEvent[]  @relation("EventActor")
+  documents       Document[]
+  driverProfile   DriverProfile?
+  businessMemberships BusinessMember[]
+  notifications   Notification[]
+  refreshTokens   RefreshToken[]
+  ticketsOpened   SupportTicket[]  @relation("TicketOpener")
+  ticketsResolved SupportTicket[]  @relation("TicketResolver")
+
+  @@index([role])
+}
+
+/// Tenant boundary for the Business Web App. One BWA serves many businesses;
+/// every business-scoped query must travel through BusinessMember.businessId.
+model Business {
+  id          String           @id @default(uuid(7))
+  name        String
+  slug        String           @unique
+  logoUrl     String?
+  accentColor String?          @default("#123B35")
+  address     String
+  phone       String
+  latitude    Decimal          @db.Decimal(10, 7)
+  longitude   Decimal          @db.Decimal(10, 7)
+  isActive    Boolean          @default(true)
+  createdAt   DateTime         @default(now()) @db.Timestamptz(6)
+  members     BusinessMember[]
+  orders      FoodOrder[]
+  menuItems   BusinessMenuItem[]
+}
+
+/// Server-owned catalog. Customer devices send only menuItemId + quantity;
+/// name and price are snapshotted server-side into FoodOrderLine.
+model BusinessMenuItem {
+  id          String   @id @default(uuid(7))
+  businessId  String
+  sourceKey   String
+  category    String
+  name        String
+  price       Int
+  isAvailable Boolean  @default(true)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+  business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, sourceKey])
+  @@index([businessId, isAvailable, category])
+}
+
+/// A user can operate one or more businesses without widening order access.
+model BusinessMember {
+  businessId String
+  userId     String
+  role       String   @default("OWNER")
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([businessId, userId])
+  @@index([userId])
+}
+
+/// Restaurant order lifecycle deliberately precedes Delivery. A rider can only
+/// be assigned after the business marks the food READY_FOR_RIDER.
+model FoodOrder {
+  id              String          @id @default(uuid(7))
+  code            String          @unique
+  businessId      String
+  customerId      String
+  status          FoodOrderStatus @default(SUBMITTED)
+  paymentStatus   PaymentStatus   @default(AWAITING_PROOF)
+  paymentMethod   String?
+  paymentReference String?
+  paymentReceiptUrl String?
+  paymentReviewedAt DateTime?    @db.Timestamptz(6)
+  paymentReviewNote String?
+  dropoffSnapshot Json
+  customerNote    String?
+  subtotal        Int
+  deliveryFee     Int             @default(0)
+  total           Int
+  acceptedAt      DateTime?       @db.Timestamptz(6)
+  readyAt         DateTime?       @db.Timestamptz(6)
+  rejectedAt      DateTime?       @db.Timestamptz(6)
+  rejectionReason String?
+  createdAt       DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime        @updatedAt @db.Timestamptz(6)
+  business        Business        @relation(fields: [businessId], references: [id])
+  customer        User            @relation(fields: [customerId], references: [id])
+  lines           FoodOrderLine[]
+  delivery        Delivery?
+
+  @@index([businessId, status, createdAt])
+  @@index([customerId, createdAt])
+}
+
+/// Price/name are immutable purchase snapshots, independent of later menu edits.
+model FoodOrderLine {
+  id          String    @id @default(uuid(7))
+  foodOrderId String
+  name        String
+  unitPrice   Int
+  quantity    Int
+  notes       String?
+  foodOrder   FoodOrder @relation(fields: [foodOrderId], references: [id], onDelete: Cascade)
+
+  @@index([foodOrderId])
+}
+
+/// 1:1 User(role=CUSTOMER) (§19.2). Kept separate from User so auth fields
+/// can rotate without touching profile data. Rating = SHOULD, column aggregate
+/// updated on rating event (§19.2 open: column vs view — MVP default column).
+model CustomerProfile {
+  userId      String   @id
+  name        String
+  rating      Decimal? @db.Decimal(3, 2)
+  memberSince DateTime @default(now()) @db.Timestamptz(6)
+  user        User     @relation(fields: [userId], references: [id])
+}
+
+/// 1:1 User(role=DRIVER) (§19.2). isOnline is live state — cached here,
+/// source of truth in memory (§14.2). One active job per driver (B8 default).
+model DriverProfile {
+  userId          String             @id
+  name            String
+  vehicleType     String
+  vehiclePlate    String
+  status          DriverStatus       @default(PENDING)
+  isOnline        Boolean            @default(false)
+  preferredZoneId String?
+  rating          Decimal?           @db.Decimal(3, 2)
+  docsStatus      String             @default("PENDING")
+  city            String?
+  assignments     DriverAssignment[]
+  locations       DriverLocation[]
+  preferredZone   ServiceZone?       @relation(fields: [preferredZoneId], references: [id])
+  user            User               @relation(fields: [userId], references: [id])
+
+  @@index([status, isOnline])
+}
+
+/// Hub entity (§19.2). Endpoint data snapshotted as JSONB so later address
+/// edits/zones never rewrite history. Settlement inputs recorded per owner
+/// decision §12.3: quotedPrice, finalPrice, distanceKm, pickupZone, category,
+/// completion timestamps (A5 deferred — no settlement/payout tables, §19).
+/// COD record: amount = finalPrice, collection attested by the DELIVERED
+/// DeliveryEvent metadata codAmount (§12.4) — no payment ledger table.
+model Delivery {
+  id                 String             @id @default(uuid(7))
+  code               String             @unique
+  customerId         String
+  categoryId         String
+  status             DeliveryStatus     @default(REQUESTED)
+  pickupZoneId       String?
+  pickupSnapshot     Json
+  dropoffSnapshot    Json
+  itemDescription    String
+  notes              String?
+  quotedPrice        Int
+  finalPrice         Int?
+  distanceKm         Decimal?           @db.Decimal(10, 3)
+  quotedRuleVersion  String?
+  problemFlag        Boolean            @default(false)
+  proofPhotoUrl      String?
+  placedAt           DateTime           @default(now()) @db.Timestamptz(6)
+  confirmedAt        DateTime?          @db.Timestamptz(6)
+  deliveredAt        DateTime?          @db.Timestamptz(6)
+  cancelledAt        DateTime?          @db.Timestamptz(6)
+  cancellationReason String?
+  category           DeliveryCategory   @relation(fields: [categoryId], references: [id])
+  customer           User               @relation("DeliveryCustomer", fields: [customerId], references: [id])
+  pickupZone         ServiceZone?       @relation(fields: [pickupZoneId], references: [id])
+  events             DeliveryEvent[]
+  assignments        DriverAssignment[]
+  notifications      Notification[]
+  tickets            SupportTicket[]
+  foodOrder          FoodOrder?         @relation(fields: [foodOrderId], references: [id])
+  foodOrderId        String?            @unique
+
+  @@index([categoryId])
+  @@index([customerId, placedAt])
+  @@index([pickupZoneId])
+  @@index([status])
+}
+
+/// Saved places (§14.1). Deliveries reference snapshots, NOT FKs, so address
+/// deletion never breaks history (§19.2). GiST index on point → migration SQL.
+model Address {
+  id           String                  @id @default(uuid(7))
+  ownerUserId  String
+  label        String
+  contactName  String
+  contactPhone String
+  point        Unsupported("geometry")
+  plusCode     String?
+  notes        String?
+  createdAt    DateTime                @default(now()) @db.Timestamptz(6)
+  owner        User                    @relation(fields: [ownerUserId], references: [id])
+
+  @@index([ownerUserId])
+}
+
+/// Offer history per delivery (§11.2). Offer status lives HERE, separate from
+/// Delivery.status: pending offer ⇒ delivery stays CONFIRMED; ACCEPTED (or
+/// admin commit) ⇒ DRIVER_ASSIGNED (§10.2 edge, owner direction round 4).
+model DriverAssignment {
+  id          String           @id @default(uuid(7))
+  deliveryId  String
+  driverId    String
+  status      AssignmentStatus @default(OFFERED)
+  source      AssignmentSource @default(AUTO)
+  offeredAt   DateTime         @default(now()) @db.Timestamptz(6)
+  respondedAt DateTime?        @db.Timestamptz(6)
+  expiresAt   DateTime?        @db.Timestamptz(6)
+  delivery    Delivery         @relation(fields: [deliveryId], references: [id])
+  driver      DriverProfile    @relation(fields: [driverId], references: [userId])
+
+  @@index([deliveryId, status])
+  @@index([driverId, status])
+}
+
+/// Append-only audit trail (§10.4) — every §10.2 transition row + assignment/
+/// problem events. Never updated or deleted (DB revoke in Phase 7 — §19.3 OPEN).
+/// actorRole: CUSTOMER | DRIVER | ADMIN | SYSTEM (timers write SYSTEM rows).
+model DeliveryEvent {
+  id           String          @id @default(uuid(7))
+  deliveryId   String
+  type         String
+  fromStatus   DeliveryStatus
+  toStatus     DeliveryStatus?
+  actorUserId  String?
+  actorRole    String?
+  metadataJson Json            @default("{}")
+  createdAt    DateTime        @default(now()) @db.Timestamptz(6)
+  actor        User?           @relation("EventActor", fields: [actorUserId], references: [id])
+  delivery     Delivery        @relation(fields: [deliveryId], references: [id])
+
+  @@index([deliveryId, createdAt])
+}
+
+/// Config-driven pricing (§12.1), versioned by effectiveFrom (§12.2).
+/// zoneId/categoryId null = global / all categories.
+/// Owner-approved seeds (round 6, A1): baseFee 10000¢, perKmFee 1800¢,
+/// minFee 12000¢. A2 additional charges (waiting fee, night surcharge) live
+/// in AppSetting — not columns here (§12.1 "extensible line-item config").
+model PricingRule {
+  id            String            @id @default(uuid(7))
+  zoneId        String?
+  categoryId    String?
+  baseFee       Int
+  perKmFee      Int
+  minFee        Int
+  effectiveFrom DateTime          @db.Timestamptz(6)
+  isActive      Boolean           @default(true)
+  category      DeliveryCategory? @relation(fields: [categoryId], references: [id])
+  zone          ServiceZone?      @relation(fields: [zoneId], references: [id])
+
+  @@index([zoneId, categoryId, effectiveFrom])
+}
+
+/// Zones §13 — DB-driven, never hard-coded. GiST index on polygon → migration SQL.
+/// Name unique (§13.1); deactivate-only, no delete (B20).
+model ServiceZone {
+  id           String                  @id @default(uuid(7))
+  name         String                  @unique
+  polygon      Unsupported("geometry")
+  isActive     Boolean                 @default(true)
+  settingsJson Json                    @default("{}")
+  createdAt    DateTime                @default(now()) @db.Timestamptz(6)
+  deliveries   Delivery[]
+  drivers      DriverProfile[]
+  pricingRules PricingRule[]
+}
+
+/// In-app inbox = durable source of truth (§16.2); push/SMS are post-commit
+/// best-effort. Channel enum per §19.1.
+model Notification {
+  id          String              @id @default(uuid(7))
+  userId      String
+  channel     NotificationChannel
+  eventType   String
+  payloadJson Json                @default("{}")
+  deliveryId  String?
+  sentAt      DateTime?           @db.Timestamptz(6)
+  readAt      DateTime?           @db.Timestamptz(6)
+  createdAt   DateTime            @default(now()) @db.Timestamptz(6)
+  delivery    Delivery?           @relation(fields: [deliveryId], references: [id])
+  user        User                @relation(fields: [userId], references: [id])
+
+  @@index([userId, readAt, createdAt])
+}
+
+/// Incidents (delivery-linked, lock job) + general support tickets (§18.11)
+/// unified in one table with nullable deliveryId (§19.2 proposal).
+/// type: incident enum (§8.1.13) or freeform. outcome: resume | cancel | fail (§9.1.15).
+model SupportTicket {
+  id               String         @id @default(uuid(7))
+  deliveryId       String?
+  openedByUserId   String
+  type             String
+  issue            String
+  status           IncidentStatus @default(OPEN)
+  outcome          String?
+  resolutionNote   String?
+  resolvedByUserId String?
+  resolvedAt       DateTime?      @db.Timestamptz(6)
+  photoUrl         String?
+  createdAt        DateTime       @default(now()) @db.Timestamptz(6)
+  delivery         Delivery?      @relation(fields: [deliveryId], references: [id])
+  openedBy         User           @relation("TicketOpener", fields: [openedByUserId], references: [id])
+  resolvedBy       User?          @relation("TicketResolver", fields: [resolvedByUserId], references: [id])
+
+  @@index([deliveryId])
+  @@index([status, createdAt])
+}
+
+/// Admin/sensitive-action log (§9.2, §17.8). Append-only, never updated/deleted.
+/// Distinct from DeliveryEvent: system lifecycle vs human/admin actions.
+model AuditEvent {
+  id          String   @id @default(uuid(7))
+  actorUserId String?
+  actorRole   String?
+  action      String
+  entity      String
+  entityId    String
+  beforeJson  Json?
+  afterJson   Json?
+  reason      String?
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  actor       User?    @relation("AuditActor", fields: [actorUserId], references: [id])
+
+  @@index([createdAt])
+  @@index([entity, entityId])
+}
+
+/// Delivery categories (§4): food, document, parcel, store item, other-perishable.
+/// pricingMultiplier per §12.1 (owner-approved round 6: 1.0/1.0/1.2/1.2/1.5).
+/// Seeded + admin toggle only — no brand-new categories in MVP (E9).
+model DeliveryCategory {
+  id                String        @id @default(uuid(7))
+  code              String        @unique
+  name              String
+  pricingMultiplier Decimal       @default(1.0) @db.Decimal(3, 2)
+  isActive          Boolean       @default(true)
+  deliveries        Delivery[]
+  pricingRules      PricingRule[]
+}
+
+/// Rotating refresh-token records (§15.3); access tokens are stateless JWTs
+/// (~15min, §24 C1 approved) and are NOT rowed here. Token stored hashed.
+model RefreshToken {
+  id         String    @id @default(uuid(7))
+  userId     String
+  tokenHash  String    @unique
+  issuedAt   DateTime  @default(now()) @db.Timestamptz(6)
+  expiresAt  DateTime  @db.Timestamptz(6)
+  revokedAt  DateTime? @db.Timestamptz(6)
+  replacedBy String?
+  user       User      @relation(fields: [userId], references: [id])
+
+  @@index([userId, expiresAt])
+}
+
+/// SMS OTP codes — hashed, expiring (PROPOSAL-v1 §7, §15.1).
+/// Never store the code in plaintext (§17: no OTP in logs).
+model OtpCode {
+  id         String    @id @default(uuid(7))
+  phone      String
+  codeHash   String
+  purpose    String    @default("LOGIN")
+  attempts   Int       @default(0)
+  expiresAt  DateTime  @db.Timestamptz(6)
+  consumedAt DateTime? @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([phone, purpose, expiresAt])
+}
+
+/// Driver uploads: ID, license, vehicle docs (§8.1.1).
+/// Review status string: PENDING | APPROVED | REJECTED (docsStatus mirrors on DriverProfile).
+model Document {
+  id        String    @id @default(uuid(7))
+  userId    String
+  kind      String
+  fileUrl   String
+  status    String    @default("PENDING")
+  expiresAt DateTime? @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+  user      User      @relation(fields: [userId], references: [id])
+
+  @@index([userId, kind])
+}
+
+/// request-key → original response mapping (§18.0): duplicate submits return
+/// the original result; unique constraint catches races (§20 case 10).
+model IdempotencyKey {
+  id           String    @id @default(uuid(7))
+  key          String    @unique
+  userId       String?
+  endpoint     String
+  statusCode   Int?
+  responseJson Json?
+  createdAt    DateTime  @default(now()) @db.Timestamptz(6)
+  expiresAt    DateTime? @db.Timestamptz(6)
+
+  @@index([createdAt])
+}
+
+/// Driver location history — coarse, pruned (§14.4; D1 proposal: 7 days).
+/// §14.2: recorded only during ACTIVE deliveries (+ single coarse fix at
+/// going-online per B22) — never continuous tracking outside a job.
+/// GiST index on point → migration SQL.
+model DriverLocation {
+  id         String                  @id @default(uuid(7))
+  driverId   String
+  point      Unsupported("geometry")
+  recordedAt DateTime                @default(now()) @db.Timestamptz(6)
+  source     String                  @default("TRACK")
+  driver     DriverProfile           @relation(fields: [driverId], references: [userId])
+
+  @@index([driverId, recordedAt])
+}
+
+/// Runtime configuration, admin-editable (§19.2 round 3): offer timeout (B1: 60s),
+/// max assignment attempts (B2: 3), stale-driver watchdog (B4: no default — ops sets),
+/// GPS interval, 24h auto-complete timer (A6), SMS/test-OTP mode (A8),
+/// A2 charges (waiting fee 2 ETB/min after 5-min grace; night surcharge 25%, 21:00–06:00).
+/// Seeds live in prisma/seed.ts — values changeable without code changes.
+model AppSetting {
+  key             String   @id
+  valueJson       Json
+  description     String?
+  updatedByUserId String?
+  updatedAt       DateTime @updatedAt @db.Timestamptz(6)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model spatial_ref_sys {
+  srid      Int     @id
+  auth_name String? @db.VarChar(256)
+  auth_srid Int?
+  srtext    String? @db.VarChar(2048)
+  proj4text String? @db.VarChar(2048)
+}
+
+enum UserRole {
+  CUSTOMER
+  DRIVER
+  ADMIN
+  BUSINESS
+}
+
+enum FoodOrderStatus {
+  PAYMENT_PENDING
+  SUBMITTED
+  ACCEPTED
+  PREPARING
+  READY_FOR_RIDER
+  HANDED_OVER
+  REJECTED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  AWAITING_PROOF
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+}
+
+enum DeliveryStatus {
+  REQUESTED
+  CONFIRMED
+  DRIVER_ASSIGNED
+  DRIVER_EN_ROUTE
+  ARRIVED_AT_PICKUP
+  PICKED_UP
+  IN_TRANSIT
+  ARRIVED_AT_DROPOFF
+  DELIVERED
+  COMPLETED
+  CANCELLED
+  FAILED
+}
+
+enum DriverStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum AssignmentStatus {
+  OFFERED
+  ACCEPTED
+  DECLINED
+  EXPIRED
+  REASSIGNED
+}
+
+enum AssignmentSource {
+  AUTO
+  ADMIN
+}
+
+enum NotificationChannel {
+  IN_APP
+  PUSH
+  SMS
+}
+
+enum IncidentStatus {
+  OPEN
+  RESOLVED
+}

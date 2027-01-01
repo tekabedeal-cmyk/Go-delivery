@@ -1,0 +1,5 @@
+# Add this route before the existing ERP reverse_proxy line. It strips the
+# /gofoodie prefix, so the API receives its native /api/v1/* URLs.
+handle_path /gofoodie/* {
+    reverse_proxy gofoodie-api:3000
+}

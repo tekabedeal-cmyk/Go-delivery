@@ -1,0 +1,14 @@
+{
+  "name": "@go-foodie/design-tokens",
+  "private": true,
+  "version": "0.0.1",
+  "description": "Go Foodie design tokens",
+  "main": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0",
+    "vitest": "3.2.7"
+  }
+}
