@@ -1,0 +1,16 @@
+{
+  "id": "/gofoodie/customer/",
+  "name": "Go Foodie — Café & Restaurant Delivery",
+  "short_name": "Go Foodie",
+  "description": "Order Go Foodie favorites and track delivery in Addis Ababa.",
+  "start_url": "/gofoodie/customer/",
+  "scope": "/gofoodie/customer/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFFFFF",
+  "theme_color": "#7A3F1C",
+  "icons": [
+    { "src": "/gofoodie/customer/icons/gofoodie-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/gofoodie/customer/icons/gofoodie-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

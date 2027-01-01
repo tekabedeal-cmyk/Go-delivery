@@ -13,7 +13,7 @@ export default function Index() {
 
   useEffect(() => {
     // Arrival, a short speed-state hold, then exit.
-    const timer = setTimeout(() => setMinimumSplashComplete(true), 2600);
+    const timer = setTimeout(() => setMinimumSplashComplete(true), 3500);
     return () => clearTimeout(timer);
   }, []);
 

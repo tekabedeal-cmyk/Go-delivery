@@ -27,6 +27,17 @@ module.exports = () => ({
     android: {
       package: "et.gofoodie.customer",
     },
+    web: {
+      bundler: "metro",
+      output: "single",
+      name: "Go Foodie",
+      shortName: "Go Foodie",
+      themeColor: "#7A3F1C",
+      backgroundColor: "#FFFFFF",
+    },
+    experiments: {
+      baseUrl: "/gofoodie/customer",
+    },
     plugins: [
       "expo-router",
       "expo-status-bar",

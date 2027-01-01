@@ -34,6 +34,13 @@ async function bootstrap(): Promise<void> {
     app.getHttpAdapter().getInstance().use(
       "/customer",
       express.static(customerWebDir, { index: "index.html", fallthrough: true }),
+      (req: express.Request, res: express.Response, next: express.NextFunction) => {
+        if (req.method !== "GET" || !req.accepts("html") || /\.[^/]+$/.test(req.path)) {
+          next();
+          return;
+        }
+        res.sendFile("index.html", { root: customerWebDir });
+      },
     );
   }
   await app.enableCors({
