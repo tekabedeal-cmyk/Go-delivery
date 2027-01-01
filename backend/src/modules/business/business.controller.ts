@@ -27,6 +27,13 @@ export class BusinessController {
     return { data: await this.business.createOrder(user.sub, parse(createSchema, body)) };
   }
 
+  /** Customer-owned order history for restoring status across devices. */
+  @Get("food-orders")
+  @Roles("CUSTOMER")
+  async customerOrders(@CurrentUser() user: AuthUser): Promise<unknown> {
+    return { data: await this.business.customerOrders(user.sub) };
+  }
+
   /** Customer order tracking is separate from the cart draft. */
   @Get("food-orders/:id")
   @Roles("CUSTOMER")

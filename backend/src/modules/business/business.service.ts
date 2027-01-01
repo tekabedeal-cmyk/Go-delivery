@@ -96,10 +96,33 @@ export class BusinessService {
     if (!order) throw new NotFoundException({ code: "ORDER_NOT_FOUND", message: "Order not found" });
     return {
       id: order.id, code: order.code, status: order.status, paymentStatus: order.paymentStatus, paymentReviewNote: order.paymentReviewNote, businessName: order.business.name,
-      total: order.total, createdAt: order.createdAt.toISOString(), lines: order.lines,
+      total: order.total, createdAt: order.createdAt.toISOString(), dropoff: order.dropoffSnapshot, lines: order.lines,
       delivery: order.delivery ? { id: order.delivery.id, status: order.delivery.status } : null,
       canCancel: order.status === "PAYMENT_PENDING" || order.status === "SUBMITTED",
     };
+  }
+
+  async customerOrders(customerId: string): Promise<unknown[]> {
+    const orders = await this.prisma.foodOrder.findMany({
+      where: { customerId },
+      include: { business: true, lines: true, delivery: true },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+    });
+    return orders.map((order) => ({
+      id: order.id,
+      code: order.code,
+      status: order.status,
+      paymentStatus: order.paymentStatus,
+      paymentReviewNote: order.paymentReviewNote,
+      businessName: order.business.name,
+      total: order.total,
+      createdAt: order.createdAt.toISOString(),
+      dropoff: order.dropoffSnapshot,
+      lines: order.lines,
+      delivery: order.delivery ? { id: order.delivery.id, status: order.delivery.status } : null,
+      canCancel: order.status === "PAYMENT_PENDING" || order.status === "SUBMITTED",
+    }));
   }
 
   async cancelCustomerOrder(customerId: string, orderId: string): Promise<unknown> {

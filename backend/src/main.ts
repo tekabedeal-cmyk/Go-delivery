@@ -4,6 +4,8 @@ import { NestFactory } from "@nestjs/core";
 import { AppModule } from "./app.module";
 
 const LOCAL_ORIGINS = [
+  "http://localhost",
+  "https://localhost",
   "http://localhost:62883",
   "http://127.0.0.1:62883",
   "http://localhost:3000",
@@ -16,18 +18,18 @@ const LOCAL_ORIGINS = [
   "http://127.0.0.1:54321",
 ];
 
+const configuredOrigins = [process.env.APP_ORIGIN, process.env.GOFOODIE_ALLOWED_ORIGINS]
+  .flatMap((value) => (value ?? "").split(","))
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+const ALLOWED_ORIGINS = new Set([...LOCAL_ORIGINS, ...configuredOrigins]);
+
 /** Single API serves all three clients under /api/v1 (PROPOSAL-v1 §3, MVP-SPEC §18). */
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
   app.setGlobalPrefix("api/v1");
   await app.enableCors({
-    origin: (origin, callback) => {
-      if (!origin || LOCAL_ORIGINS.includes(origin)) {
-        callback(null, true);
-      } else {
-        callback(null, false);
-      }
-    },
+    origin: [...ALLOWED_ORIGINS],
     credentials: true,
     methods: "GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS",
     allowedHeaders: "Content-Type,Authorization,Idempotency-Key,X-Requested-With",
