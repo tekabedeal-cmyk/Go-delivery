@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import express from "express";
 import { NestFactory } from "@nestjs/core";
 
 import { AppModule } from "./app.module";
@@ -28,6 +29,13 @@ const ALLOWED_ORIGINS = new Set([...LOCAL_ORIGINS, ...configuredOrigins]);
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
   app.setGlobalPrefix("api/v1");
+  const customerWebDir = process.env.CUSTOMER_WEB_DIR;
+  if (customerWebDir) {
+    app.getHttpAdapter().getInstance().use(
+      "/customer",
+      express.static(customerWebDir, { index: "index.html", fallthrough: true }),
+    );
+  }
   await app.enableCors({
     origin: [...ALLOWED_ORIGINS],
     credentials: true,

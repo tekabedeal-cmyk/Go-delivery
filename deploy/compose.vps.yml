@@ -28,8 +28,10 @@ services:
       PORT: "3000"
       NODE_ENV: production
       LOCAL_MEDIA_DIR: /app/data/media
+      CUSTOMER_WEB_DIR: /app/customer-web
     volumes:
       - gofoodie_media:/app/data/media
+      - /opt/gofoodie/customer-web:/app/customer-web:ro
     depends_on:
       postgres:
         condition: service_healthy
