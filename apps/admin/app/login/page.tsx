@@ -4,19 +4,16 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 
 import { identifyUser, track } from "@/lib/analytics";
-import { adminLogin, ApiError } from "@/lib/api";
+import { adminPinLogin, ApiError } from "@/lib/api";
 import { roleOf, saveSession } from "@/lib/session";
 
 /**
- * §9.1.1 — admins are internal and seeded, so the dashboard signs in with
- * the email/password account (not the customer OTP flow). The token pair is
- * stored in localStorage; a non-ADMIN token is refused here even though the
- * API would 403 every call anyway.
+ * Dashboard access uses the server-configured master PIN and stores only the
+ * normal short-lived admin session returned by the API.
  */
 export default function LoginScreen() {
   const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -25,12 +22,12 @@ export default function LoginScreen() {
     setBusy(true);
     setError(null);
     try {
-      const tokens = await adminLogin(email.trim(), password);
+      const tokens = await adminPinLogin(pin);
       if (roleOf(tokens.accessToken) !== "ADMIN") {
         setError("That account is not an ADMIN — ops screens are admin-only (§9.0).");
         return;
       }
-      saveSession({ ...tokens, email: email.trim() });
+      saveSession({ ...tokens, email: "PIN access" });
       // Funnel start: this admin is now the PostHog person for every ops action.
       identifyUser(tokens.userId, { role: "ADMIN" });
       track("admin_signed_in");
@@ -39,7 +36,7 @@ export default function LoginScreen() {
       setError(
         err instanceof ApiError
           ? `${err.code}: ${err.message}`
-          : "Could not reach the API — is it running on :3000?",
+          : "Could not reach the GoFoodie API. Please try again.",
       );
     } finally {
       setBusy(false);
@@ -58,41 +55,26 @@ export default function LoginScreen() {
 
         <div className="stack" style={{ marginTop: 18 }}>
           <label className="field">
-            <span className="label">Email</span>
-            <input
-              className="input"
-              type="email"
-              autoComplete="username"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="ops@gofoodie.et"
-            />
-          </label>
-
-          <label className="field">
-            <span className="label">Password</span>
+            <span className="label">Enter your 4-digit PIN</span>
             <input
               className="input"
               type="password"
-              autoComplete="current-password"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9]{4}"
+              maxLength={4}
               required
-              minLength={11}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              value={pin}
+              onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
+              aria-label="Four digit admin PIN"
             />
           </label>
 
           {error ? <div className="error">{error}</div> : null}
 
           <button className="btn btnPrimary" type="submit" disabled={busy}>
-            {busy ? "Signing in…" : "Sign in"}
+            {busy ? "Checking PIN…" : "Continue"}
           </button>
-
-          <p className="hint">
-            Seeded admin accounts come from ADMIN_EMAIL / ADMIN_PASSWORD in the backend .env
-            (§9.1.1). Access tokens last 15 minutes (§15.3) — sign in again after expiry.
-          </p>
         </div>
       </form>
     </div>

@@ -16,6 +16,7 @@ const adminLoginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(11),
 }).strict();
+const adminPinLoginSchema = z.object({ pin: z.string().regex(/^\d{4}$/) }).strict();
 
 function parse<T>(schema: z.ZodType<T>, body: unknown): T {
   const result = schema.safeParse(body);
@@ -84,6 +85,13 @@ export class AuthController {
   async adminLogin(@Body() body: unknown): Promise<unknown> {
     const { email, password } = parse(adminLoginSchema, body);
     return { data: await this.auth.adminLogin(email, password) };
+  }
+
+  /** PIN-only entry for the internal dashboard; credentials remain server-side. */
+  @Post("admin/pin")
+  async adminPinLogin(@Body() body: unknown): Promise<unknown> {
+    const { pin } = parse(adminPinLoginSchema, body);
+    return { data: await this.auth.adminPinLogin(pin) };
   }
 
   /** Business Web App password login. Membership is checked again per order query. */

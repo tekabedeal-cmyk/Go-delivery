@@ -107,6 +107,14 @@ export async function adminLogin(
   });
   return data;
 }
+export async function adminPinLogin(pin: string, options: RequestOptions = {}): Promise<TokenPair> {
+  const { data } = await apiRequest<{ data: TokenPair }>("/auth/admin/pin", {
+    method: "POST",
+    body: { pin },
+    ...options,
+  });
+  return data;
+}
 
 export interface BusinessView { id: string; name: string; slug: string; address: string; phone: string; latitude: number; longitude: number; accentColor: string | null; isActive: boolean; createdAt: string; menuItems: number; orders: number; members: number }
 export interface CreateBusinessInput { name: string; slug: string; address: string; phone: string; loginPhone: string; loginEmail: string; latitude: number; longitude: number; accentColor?: string }

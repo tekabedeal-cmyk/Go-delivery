@@ -115,6 +115,34 @@ export class AuthService {
     return this.issueTokens(user.id, user.role);
   }
 
+  /** Master-PIN entry for the internal dashboard. The PIN hash is configured
+   * only on the API server; a successful check receives the same short-lived
+   * ADMIN tokens as a seeded admin account. */
+  async adminPinLogin(
+    pin: string,
+  ): Promise<{ accessToken: string; refreshToken: string; userId: string }> {
+    const storedHash = this.config.get<string>("ADMIN_MASTER_PIN_HASH");
+    if (!storedHash || !verifyPassword(pin, storedHash)) {
+      throw new UnauthorizedException({
+        code: "INVALID_CREDENTIALS",
+        message: "Invalid PIN",
+      });
+    }
+
+    const admin = await this.prisma.user.findFirst({
+      where: { role: UserRole.ADMIN },
+      orderBy: { createdAt: "asc" },
+      select: { id: true, role: true },
+    });
+    if (!admin) {
+      throw new UnauthorizedException({
+        code: "INVALID_CREDENTIALS",
+        message: "Invalid PIN",
+      });
+    }
+    return this.issueTokens(admin.id, admin.role);
+  }
+
   async businessLogin(
     email: string,
     password: string,

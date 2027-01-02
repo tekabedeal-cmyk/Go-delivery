@@ -32,7 +32,7 @@ const TIER_ENV: Record<RateLimitTier, { maxKey: string; windowKey: string; maxDe
 export function tierForPath(path: string): RateLimitTier {
   if (path.endsWith("/auth/otp/request") || path.endsWith("/auth/driver/otp/request")) return "otp";
   if (path.endsWith("/auth/otp/verify") || path.endsWith("/auth/driver/otp/verify")) return "verify";
-  if (path.endsWith("/auth/admin/login")) return "login";
+  if (path.endsWith("/auth/admin/login") || path.endsWith("/auth/admin/pin")) return "login";
   return "standard";
 }
 

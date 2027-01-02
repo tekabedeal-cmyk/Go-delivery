@@ -4,6 +4,10 @@ Dashboard routes and the typed API client are included in this workspace. The
 VPS deployment serves the dashboard at `/gofoodie-admin`; its server-side
 rewrite targets the shared GoFoodie API container.
 
+Dashboard sign-in is PIN-only. The PIN is checked by the API, which issues the
+normal short-lived ADMIN session; the browser bundle contains no PIN. Store its
+scrypt hash in the backend's private `ADMIN_MASTER_PIN_HASH` environment value.
+
 For local development, run `pnpm --filter @go-foodie/admin dev` from the
 workspace root. Production builds use `pnpm --filter @go-foodie/admin build`.
 
