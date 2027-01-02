@@ -61,6 +61,12 @@ a {
   letter-spacing: 0.2px;
 }
 
+.brandImage {
+  flex: 0 0 auto;
+  border-radius: 11px;
+  object-fit: cover;
+}
+
 .brand > span:last-child {
   display: flex;
   flex-direction: column;
@@ -477,6 +483,15 @@ a {
   font-size: 24px;
   color: var(--c-teal);
   margin-bottom: 4px;
+}
+
+.loginBrandImage {
+  display: block;
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 14px;
+  border-radius: 18px;
+  object-fit: cover;
 }
 
 .loginBrand span {

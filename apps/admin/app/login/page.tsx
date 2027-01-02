@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 
@@ -47,6 +48,14 @@ export default function LoginScreen() {
     <div className="centered">
       <form className="card loginCard" onSubmit={(e) => void onSubmit(e)}>
         <div className="loginBrand">
+          <Image
+            className="loginBrandImage"
+            src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/icons/gofoodie-icon-1024.png`}
+            alt="Go Foodie"
+            width={72}
+            height={72}
+            priority
+          />
           Go Foodie <span>Ops</span>
         </div>
         <p className="muted small">

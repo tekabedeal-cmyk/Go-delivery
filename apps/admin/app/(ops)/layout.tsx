@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
@@ -63,7 +64,14 @@ export default function OpsLayout({ children }: { children: ReactNode }) {
     <div className="shell">
       <header className="topbar">
         <Link href="/deliveries" className="brand">
-          <span className="brandMark">G</span>
+          <Image
+            className="brandImage"
+            src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/icons/gofoodie-icon-1024.png`}
+            alt="Go Foodie"
+            width={40}
+            height={40}
+            priority
+          />
           <span>Go Foodie <em>Operations</em></span>
         </Link>
         <nav className="nav">
