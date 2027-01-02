@@ -3,3 +3,8 @@
 handle_path /gofoodie/* {
     reverse_proxy gofoodie-api:3000
 }
+
+# The dashboard is built with this basePath; preserve it for Next.js routing.
+handle /gofoodie-admin* {
+    reverse_proxy gofoodie-admin:3001
+}

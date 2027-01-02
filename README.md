@@ -63,4 +63,9 @@ The current Go Foodie API is deployed as an isolated Docker Compose project on
 the VPS. It has its own PostGIS database and media volume, and is exposed at
 `https://77.216.217.129/gofoodie/api/v1`. It shares only the existing HTTPS
 reverse proxy with the unrelated ERP; their containers, data, and networks are
-separate. Deployment files are in `deploy/`.
+separate. The customer PWA in the separate `go-` repository uses this API.
+
+The Delivery Management dashboard is served at
+`https://77.216.217.129/gofoodie-admin` and reaches the same API over the
+private Docker network. Deploy the API and dashboard with the GoFoodie Compose
+project; deployment files are in `deploy/`.

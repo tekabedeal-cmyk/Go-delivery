@@ -1,6 +1,11 @@
 # Admin / Operations Dashboard (Next.js)
 
-Status: Phase 0 placeholder — build starts after backend foundation (ROADMAP Phase 4).
+Dashboard routes and the typed API client are included in this workspace. The
+VPS deployment serves the dashboard at `/gofoodie-admin`; its server-side
+rewrite targets the shared GoFoodie API container.
+
+For local development, run `pnpm --filter @go-foodie/admin dev` from the
+workspace root. Production builds use `pnpm --filter @go-foodie/admin build`.
 
 Go Foodie operations uses four permission classes: View, Edit, Operational, and Sensitive. Sensitive actions require a reason and audit record; personally identifiable data is masked by default.
 

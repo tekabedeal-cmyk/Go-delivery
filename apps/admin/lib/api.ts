@@ -52,7 +52,8 @@ export function toApiError(status: number, body: unknown): ApiError {
   return new ApiError("UNKNOWN_ERROR", `Request failed with status ${status}`, status);
 }
 
-export const API_PREFIX = "/api/v1";
+const DASHBOARD_BASE_PATH = (process.env.NEXT_PUBLIC_BASE_PATH ?? "").replace(/\/+$/, "");
+export const API_PREFIX = `${DASHBOARD_BASE_PATH}/api/v1`;
 
 export interface RequestOptions {
   method?: "GET" | "POST" | "PATCH" | "DELETE";
@@ -119,7 +120,7 @@ export async function updateBusinessMenuItem(businessId: string, itemId: string,
 export interface PaymentReview { id: string; code: string; total: number; createdAt: string; paymentMethod: "TELEBIRR" | "CBE"; paymentReference: string; paymentReceiptUrl: string; customerName: string; customerPhone: string; businessName: string; lines: { name: string; quantity: number }[] }
 export async function listPaymentReviews(): Promise<PaymentReview[]> { const { data } = await apiRequest<{ data: PaymentReview[] }>("/admin/payments"); return data; }
 export async function reviewPayment(id: string, action: "APPROVE" | "REJECT", note?: string): Promise<void> { await apiRequest(`/admin/payments/${id}/review`, { method: "POST", body: { action, ...(note ? { note } : {}) }, idempotencyKey: crypto.randomUUID() }); }
-export async function openProtectedMedia(path: string): Promise<void> { const token = loadSession()?.accessToken; const response = await fetch(path, { headers: token ? { Authorization: `Bearer ${token}` } : {} }); if (!response.ok) throw new Error("Unable to open payment receipt"); const url = URL.createObjectURL(await response.blob()); window.open(url, "_blank", "noopener,noreferrer"); window.setTimeout(() => URL.revokeObjectURL(url), 60_000); }
+export async function openProtectedMedia(path: string): Promise<void> { const token = loadSession()?.accessToken; const apiPath = path.startsWith("/api/v1/") ? `${API_PREFIX}${path.slice("/api/v1".length)}` : path; const response = await fetch(apiPath, { headers: token ? { Authorization: `Bearer ${token}` } : {} }); if (!response.ok) throw new Error("Unable to open payment receipt"); const url = URL.createObjectURL(await response.blob()); window.open(url, "_blank", "noopener,noreferrer"); window.setTimeout(() => URL.revokeObjectURL(url), 60_000); }
 
 // --- Restaurant order flow -------------------------------------------------
 

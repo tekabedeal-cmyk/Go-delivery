@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { API_PREFIX } from "@/lib/api";
 import { useRouter, useSearchParams } from "next/navigation";
 
 import { listDriverApprovals } from "@/lib/api";
@@ -62,7 +63,7 @@ export default function UploadDocumentsPage() {
     form.append("document", file);
     form.append("kind", kind);
 
-    const res = await fetch("/api/v1/media/documents", {
+    const res = await fetch(`${API_PREFIX}/media/documents`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${row.id}`,

@@ -41,6 +41,26 @@ services:
       gofoodie_edge:
         aliases: [gofoodie-api]
 
+  admin:
+    build:
+      context: ./source
+      dockerfile: apps/admin/Dockerfile
+      args:
+        API_ORIGIN: http://api:3000
+        NEXT_PUBLIC_BASE_PATH: /gofoodie-admin
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "3001"
+      API_ORIGIN: http://api:3000
+      NEXT_PUBLIC_BASE_PATH: /gofoodie-admin
+    depends_on: [api]
+    expose: ["3001"]
+    networks:
+      gofoodie_internal: {}
+      gofoodie_edge:
+        aliases: [gofoodie-admin]
+
 volumes:
   gofoodie_postgres:
   gofoodie_media:

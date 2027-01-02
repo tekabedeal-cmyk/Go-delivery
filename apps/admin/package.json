@@ -4,13 +4,16 @@
   "version": "0.0.1",
   "description": "Go Foodie operations dashboard (Next.js)",
   "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start --hostname 0.0.0.0",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
     "@go-foodie/design-tokens": "workspace:*",
     "@go-foodie/shared": "workspace:*",
-    "next": "16.4.3",
+    "next": "16.5.3",
     "posthog-js": "1.445.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"

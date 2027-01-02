@@ -10,8 +10,11 @@ import type { NextConfig } from "next";
  * the role/status enums).
  */
 const API_ORIGIN = (process.env.API_ORIGIN ?? "http://localhost:3000").replace(/\/+$/, "");
+const BASE_PATH = (process.env.NEXT_PUBLIC_BASE_PATH ?? "").replace(/\/+$/, "");
 
 const nextConfig: NextConfig = {
+  ...(BASE_PATH ? { basePath: BASE_PATH } : {}),
+  experimental: { agentUpgrade: "security" },
   // Allow staff on the same LAN to use the local dashboard preview.
   allowedDevOrigins: ["192.168.43.147"],
   transpilePackages: ["@go-foodie/design-tokens", "@go-foodie/shared"],
